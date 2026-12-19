@@ -1,4 +1,5 @@
 using BusyShop.BusyShopCode.Diagnostics;
+using BusyShop.BusyShopCode.Runtime;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
@@ -16,8 +17,20 @@ internal static class ShopStateLifecyclePatches
         if (runState == null || runState.GameMode == GameMode.Blitz)
             return;
 
+        ShopBargainService.CancelSelectMode();
         MainFile.ShopState.PrepareShopVisit(runState);
         ShopTestLog.Info($"进入普通商店：Act={runState.CurrentActIndex + 1}, TotalFloor={runState.TotalFloor}");
+    }
+
+    [HarmonyPatch(typeof(MerchantRoom), nameof(MerchantRoom.BeforeExit))]
+    [HarmonyPrefix]
+    private static void BeforeMerchantRoomExited(IRunState? runState)
+    {
+        ShopBargainService.CancelSelectMode();
+        if (runState == null || runState.GameMode == GameMode.Blitz)
+            return;
+
+        ShopPackageService.HandleShopExit(runState);
     }
 
     [HarmonyPatch(typeof(SaveManager), nameof(SaveManager.SaveRun))]

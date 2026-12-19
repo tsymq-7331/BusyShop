@@ -3,7 +3,9 @@ using BusyShop.BusyShopCode.Runtime;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Merchant;
 using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models.Relics;
+using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
 
 namespace BusyShop.BusyShopCode.Patches;
@@ -46,5 +48,37 @@ internal static class ShopPricingPatches
 
         // 付费商品最低保留1金币。
         __result = Math.Max(1m, Math.Floor(discounted));
+    }
+
+    [HarmonyPatch(typeof(Hook), nameof(Hook.ModifyMerchantPrice))]
+    [HarmonyPostfix]
+    private static void ApplyBusyShopPriceModifiers(
+        IRunState runState,
+        Player player,
+        MerchantEntry entry,
+        ref decimal __result)
+    {
+        if (!MainFile.RuntimeMode.GameplayChangesAllowed)
+            return;
+
+        if (runState.GameMode == GameMode.Blitz || runState.CurrentRoom is not MerchantRoom)
+            return;
+
+        // 打包服务：激活批次内的遗物直接变为 0 金币。
+        if (entry is MerchantRelicEntry relicEntry && ShopPackageService.IsFreePackageRelic(player, relicEntry))
+        {
+            __result = 0m;
+            return;
+        }
+
+        // 讨价还价铃：对已砍价目标应用折扣或涨价倍率（免费商品保持 0 金币，付费商品最低 1 金币）。
+        if (__result <= 0m || !entry.Id.HasValue)
+            return;
+
+        PlayerShopVisitState visit = MainFile.ShopState.GetVisitState(player);
+        if (visit.BargainTargetEntryId == entry.Id && Math.Abs(visit.BargainMultiplier - 1.0) > 0.0001)
+        {
+            __result = Math.Max(1m, Math.Floor(__result * (decimal)visit.BargainMultiplier));
+        }
     }
 }

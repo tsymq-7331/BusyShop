@@ -1,3 +1,4 @@
+using System.Reflection;
 using BusyShop.BusyShopCode.Runtime;
 using Godot;
 using HarmonyLib;
@@ -14,13 +15,25 @@ internal static class ShopUiPatches
     private const string SpendingPanelName = "BusyShopSpendingPanel";
     private const string SpendingLabelName = "BusyShopSpendingLabel";
     private const string RefreshButtonName = "BusyShopRefreshButton";
+    private const string BargainButtonName = "BusyShopBargainButton";
+    private const string BargainBannerName = "BusyShopBargainBanner";
+    private const string BargainBannerLabelName = "BusyShopBargainBannerLabel";
     private const string ConfirmOverlayName = "BusyShopConfirmOverlay";
     private const string ConfirmMessageName = "BusyShopConfirmMessage";
+
+    private static readonly FieldInfo? RelicContainerField =
+        AccessTools.Field(typeof(NMerchantInventory), "_relicContainer");
+    private static readonly MethodInfo? SlotUpdateVisualMethod =
+        AccessTools.Method(typeof(NMerchantSlot), "UpdateVisual");
+
+    private static int _bannerToken;
 
     [HarmonyPatch(typeof(NMerchantInventory), nameof(NMerchantInventory.Initialize))]
     [HarmonyPostfix]
     private static void AttachHudAfterInitialize(NMerchantInventory __instance)
     {
+        ShopPackageService.TryActivateForInventory(__instance.Inventory);
+        RefreshRelicSlotVisuals(__instance);
         EnsureHudNodes(__instance);
         RefreshShopUi(__instance);
     }
@@ -33,11 +46,45 @@ internal static class ShopUiPatches
         RefreshShopUi(__instance);
     }
 
+    [HarmonyPatch(typeof(NMerchantInventory), nameof(NMerchantInventory.Close))]
+    [HarmonyPostfix]
+    private static void ClearBargainModeOnClose(NMerchantInventory __instance)
+    {
+        ShopBargainService.CancelSelectMode();
+        RefreshShopUi(__instance);
+    }
+
     [HarmonyPatch(typeof(NMerchantInventory), "OnPurchaseCompleted")]
     [HarmonyPostfix]
     private static void RefreshHudAfterPurchase(NMerchantInventory __instance)
     {
         RefreshShopUi(__instance);
+    }
+
+    [HarmonyPatch(typeof(NMerchantSlot), "OnSelected")]
+    [HarmonyPrefix]
+    private static bool InterceptSlotForBargain(NMerchantSlot __instance, ref Task __result)
+    {
+        if (!ShopBargainService.IsSelectingTarget)
+            return true;
+
+        if (!ShopBargainService.CanHaggleEntry(__instance.Entry))
+            return true;
+
+        if (ShopBargainService.TryHaggleSlot(__instance, out string feedback))
+        {
+            NMerchantInventory? ui = NMerchantRoom.Instance?.Inventory;
+            if (ui != null && GodotObject.IsInstanceValid(ui))
+            {
+                ShowTransientBanner(ui, feedback);
+                RefreshShopUi(ui);
+            }
+
+            __result = Task.CompletedTask;
+            return false;
+        }
+
+        return true;
     }
 
     internal static void RefreshActiveShopUi()
@@ -94,7 +141,36 @@ internal static class ShopUiPatches
             }
         }
 
-        hudBar.Visible = showSpending || showRefresh;
+        // 讨价还价铃按钮
+        Button? bargainButton = hudBar.GetNodeOrNull<Button>(BargainButtonName);
+        bool showBargain = ShopBargainService.IsNormalShopSupported(inventory);
+        if (bargainButton != null)
+        {
+            bargainButton.Visible = showBargain;
+            if (showBargain)
+            {
+                bool canBargain = ShopBargainService.CanBargain(inventory);
+                bargainButton.Disabled = !canBargain;
+                string baseLabel = ShopSpendingRewardService.GetLocText("BUSYSHOP.bargain.button", "讨价还价");
+                bargainButton.Text = ShopBargainService.IsSelectingTarget
+                    ? $"{baseLabel} [×]"
+                    : baseLabel;
+            }
+        }
+
+        PanelContainer? banner = ui.GetNodeOrNull<PanelContainer>(BargainBannerName);
+        Label? bannerLabel = banner?.GetNodeOrNull<Label>(BargainBannerLabelName);
+        if (banner != null && bannerLabel != null && ShopBargainService.IsSelectingTarget)
+        {
+            bannerLabel.Text = ShopSpendingRewardService.GetLocText("BUSYSHOP.bargain.prompt", "选择一件商品进行讨价还价");
+            banner.Visible = true;
+        }
+        else if (banner != null && !ShopBargainService.IsSelectingTarget && _bannerToken == 0)
+        {
+            banner.Visible = false;
+        }
+
+        hudBar.Visible = showSpending || showRefresh || showBargain;
     }
 
     private static void EnsureHudNodes(NMerchantInventory ui)
@@ -148,8 +224,57 @@ internal static class ShopUiPatches
         refreshButton.Pressed += () => OnRefreshButtonPressed(ui);
         hudBar.AddChild(refreshButton);
 
+        // 讨价还价按钮
+        Button bargainButton = new()
+        {
+            Name = BargainButtonName,
+            Visible = false,
+            CustomMinimumSize = new Vector2(150f, 42f),
+            FocusMode = Control.FocusModeEnum.All
+        };
+        bargainButton.AddThemeFontSizeOverride("font_size", 20);
+        bargainButton.AddThemeStyleboxOverride("normal", CreateBadgeStyle(new Color(0.32f, 0.22f, 0.12f, 0.94f), new Color(0.92f, 0.72f, 0.34f, 0.95f)));
+        bargainButton.AddThemeStyleboxOverride("hover", CreateBadgeStyle(new Color(0.44f, 0.30f, 0.16f, 0.98f), new Color(1.0f, 0.85f, 0.48f, 1.0f)));
+        bargainButton.AddThemeStyleboxOverride("disabled", CreateBadgeStyle(new Color(0.14f, 0.14f, 0.16f, 0.75f), new Color(0.35f, 0.35f, 0.38f, 0.70f)));
+        bargainButton.Pressed += () => OnBargainButtonPressed(ui);
+        hudBar.AddChild(bargainButton);
+
         ui.AddChild(hudBar);
+        EnsureBargainBanner(ui);
         EnsureConfirmOverlay(ui);
+    }
+
+    private static void EnsureBargainBanner(NMerchantInventory ui)
+    {
+        if (ui.GetNodeOrNull<PanelContainer>(BargainBannerName) != null)
+            return;
+
+        PanelContainer banner = new()
+        {
+            Name = BargainBannerName,
+            Visible = false,
+            AnchorLeft = 0.5f,
+            AnchorRight = 0.5f,
+            AnchorTop = 0f,
+            AnchorBottom = 0f,
+            GrowHorizontal = Control.GrowDirection.Both,
+            OffsetTop = 72f,
+            OffsetBottom = 112f,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            ZIndex = 25
+        };
+        banner.AddThemeStyleboxOverride("panel", CreateBadgeStyle(new Color(0.12f, 0.10f, 0.08f, 0.92f), new Color(0.95f, 0.76f, 0.32f, 0.96f)));
+
+        Label label = new()
+        {
+            Name = BargainBannerLabelName,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        label.AddThemeFontSizeOverride("font_size", 20);
+        label.AddThemeColorOverride("font_color", new Color(1.0f, 0.94f, 0.72f));
+        banner.AddChild(label);
+        ui.AddChild(banner);
     }
 
     private static void EnsureConfirmOverlay(NMerchantInventory ui)
@@ -248,6 +373,46 @@ internal static class ShopUiPatches
         }
 
         _ = ShopRefreshService.TryRefreshAsync(ui);
+    }
+
+    private static void OnBargainButtonPressed(NMerchantInventory ui)
+    {
+        ShopBargainService.ToggleSelectMode(ui.Inventory);
+        if (!ShopBargainService.IsSelectingTarget)
+        {
+            _bannerToken = 0;
+        }
+        RefreshShopUi(ui);
+    }
+
+    private static async void ShowTransientBanner(NMerchantInventory ui, string text)
+    {
+        PanelContainer? banner = ui.GetNodeOrNull<PanelContainer>(BargainBannerName);
+        Label? label = banner?.GetNodeOrNull<Label>(BargainBannerLabelName);
+        if (banner == null || label == null)
+            return;
+
+        int token = ++_bannerToken;
+        label.Text = text;
+        banner.Visible = true;
+
+        await Task.Delay(3000);
+        if (_bannerToken == token && GodotObject.IsInstanceValid(banner) && !ShopBargainService.IsSelectingTarget)
+        {
+            _bannerToken = 0;
+            banner.Visible = false;
+        }
+    }
+
+    private static void RefreshRelicSlotVisuals(NMerchantInventory ui)
+    {
+        if (RelicContainerField?.GetValue(ui) is not Control relicContainer)
+            return;
+
+        foreach (NMerchantRelic slot in relicContainer.GetChildren().OfType<NMerchantRelic>())
+        {
+            SlotUpdateVisualMethod?.Invoke(slot, null);
+        }
     }
 
     private static void ShowConfirmOverlay(NMerchantInventory ui)

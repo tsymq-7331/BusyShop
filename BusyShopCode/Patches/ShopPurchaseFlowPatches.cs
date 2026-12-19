@@ -56,6 +56,19 @@ internal static class ShopPurchaseFlowPatches
             visit.GoldSpent += goldSpent;
         }
 
+        // 打包服务：拿取免费遗物后记录状态并移除对应槽位索引，防止补货员补出新遗物继续白嫖。
+        if (itemPurchased is MerchantRelicEntry purchasedRelic)
+        {
+            ShopPackageService.OnRelicPurchased(player, purchasedRelic);
+        }
+
+        // 讨价还价铃：已砍价商品买走后清除目标标记，避免后续刷新误触发防误刷确认。
+        if (itemPurchased.Id.HasValue && visit.BargainTargetEntryId == itemPurchased.Id)
+        {
+            visit.BargainTargetEntryId = null;
+            visit.BargainMultiplier = 1.0;
+        }
+
         // 会员卡累计购买次数：阳伞自动白嫖不计入，删牌受配置开关控制。
         if (!isParasol)
         {

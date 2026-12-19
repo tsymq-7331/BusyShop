@@ -142,6 +142,8 @@ internal static class ShopRefreshService
             }
 
             visit.TotalRefreshAttempts++;
+            ShopBargainService.CancelSelectMode();
+            bool shouldActivatePackage = ShopPackageService.HandleBeforeShopRefresh(player);
             visit.FreeRelicSlotIndices.Clear();
             visit.BargainTargetEntryId = null;
             visit.BargainMultiplier = 1.0;
@@ -150,6 +152,10 @@ internal static class ShopRefreshService
             RegenerateCharacterCards(inventory, player, refreshRng);
             RegenerateColorlessCards(inventory, player, refreshRng);
             RegenerateRelics(inventory, player, refreshRng);
+            if (shouldActivatePackage)
+            {
+                ShopPackageService.ActivateAfterShopRefresh(inventory);
+            }
             RegeneratePotions(inventory, player, refreshRng);
             inventory.CardRemovalEntry?.CalcCost();
 
