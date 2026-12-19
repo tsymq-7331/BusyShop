@@ -85,5 +85,13 @@ internal static class ShopPurchaseFlowPatches
                 }
             }
         }
+
+        // 消费里程奖励检测（150/300/500）与商店HUD同步
+        if (goldSpent > 0)
+        {
+            await ShopSpendingRewardService.CheckAndOfferRewardsAsync(player);
+        }
+
+        ShopUiPatches.RefreshActiveShopUi();
     }
 }

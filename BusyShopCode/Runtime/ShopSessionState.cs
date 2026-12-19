@@ -34,6 +34,7 @@ internal sealed class PlayerShopVisitState
     public SpendingRewardTierFlags ClaimedRewardTiers { get; set; }
 
     public int RefreshCount { get; set; }
+    public int TotalRefreshAttempts { get; set; }
     public bool HasFreeRefreshFromParasol { get; set; }
     public bool HasPaidPurchaseThisVisit { get; set; }
 
@@ -58,6 +59,7 @@ internal sealed class PlayerShopVisitState
         GoldSpent = 0;
         ClaimedRewardTiers = SpendingRewardTierFlags.None;
         RefreshCount = 0;
+        TotalRefreshAttempts = 0;
         HasFreeRefreshFromParasol = false;
         HasPaidPurchaseThisVisit = false;
         HasPurchasedFreePackageRelicThisVisit = false;

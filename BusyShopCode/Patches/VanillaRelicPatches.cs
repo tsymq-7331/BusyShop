@@ -199,6 +199,7 @@ internal static class VanillaRelicPatches
         {
             PlayerShopVisitState visit = MainFile.ShopState.GetVisitState(owner);
             visit.HasFreeRefreshFromParasol = true;
+            ShopUiPatches.RefreshActiveShopUi();
             ShopTestLog.Info($"领主的阳伞自动购买完成，已授予1次免费商店刷新：Player={owner.NetId}");
         }
     }
