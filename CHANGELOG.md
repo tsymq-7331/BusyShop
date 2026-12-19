@@ -1,6 +1,6 @@
 # 更新日志（Changelog）
 
-## v0.1.0 - 阶段一：工程脚手架与基础框架
+## v0.1.0-alpha - 阶段一：工程脚手架与基础框架
 - 初始化`BusyShop`项目结构（对齐`BusyCampfire`模板，支持`net9.0`、BaseLib与PCK自动打包）。
 - 新增`BusyShopConfig`完整配置项及中英文本地化（`settings_ui.json`、`shop_ui.json`）。
 - 新增`RuntimeModeCoordinator`与`RunModePatches`单人/联机运行模式门控。

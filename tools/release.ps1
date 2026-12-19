@@ -64,10 +64,11 @@ try {
     $zip.Dispose()
 }
 
+$numericVersion = ($Version -replace '-.*$', '')
 $dllInfo = (Get-Item (Join-Path $releaseModDir "BusyShop.dll")).VersionInfo
 Write-Host "[INFO] DLL FileVersion=$($dllInfo.FileVersion), ProductVersion=$($dllInfo.ProductVersion)"
-if ($dllInfo.FileVersion -ne "$Version.0") {
-    throw "BusyShop.dll FileVersion ($($dllInfo.FileVersion)) 与目标版本 ($Version.0) 不一致！"
+if ($dllInfo.FileVersion -ne "$numericVersion.0") {
+    throw "BusyShop.dll FileVersion ($($dllInfo.FileVersion)) 与目标版本 ($numericVersion.0) 不一致！"
 }
 
 Write-Host "=== 发布打包完成：$tag ===" -ForegroundColor Green
