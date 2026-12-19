@@ -12,10 +12,11 @@ namespace BusyShop.BusyShopCode;
 public partial class MainFile : Node
 {
     public const string ModId = "BusyShop";
-    public const string ModVersion = "0.1.0-alpha";
+    public const string ModVersion = "0.2.0-alpha";
 
     public static MegaCrit.Sts2.Core.Logging.Logger Logger { get; } = new(ModId, MegaCrit.Sts2.Core.Logging.LogType.Generic);
     internal static RuntimeModeCoordinator RuntimeMode { get; private set; } = null!;
+    internal static BusyShopStateStore ShopState { get; private set; } = null!;
     internal static bool IsInitialized { get; private set; }
 
     public static void Initialize()
@@ -29,6 +30,7 @@ public partial class MainFile : Node
         ModConfigRegistry.Register(ModId, config);
 
         RuntimeMode = new RuntimeModeCoordinator();
+        ShopState = new BusyShopStateStore();
 
         Harmony harmony = new(ModId);
         harmony.PatchAll();

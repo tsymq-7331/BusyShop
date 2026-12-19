@@ -29,5 +29,6 @@ internal static class RunModePatches
     private static void AfterRunCleanUp()
     {
         MainFile.RuntimeMode.EnterSinglePlayer();
+        MainFile.ShopState.ClearInMemory();
     }
 }
