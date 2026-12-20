@@ -1,4 +1,5 @@
 using BusyShop.BusyShopCode.Config;
+using BusyShop.BusyShopCode.Relics;
 using BusyShop.BusyShopCode.Runtime;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Merchant;
@@ -63,6 +64,13 @@ internal static class ShopPricingPatches
 
         if (runState.GameMode == GameMode.Blitz || runState.CurrentRoom is not MerchantRoom)
             return;
+
+        // 打包服务：售价死锁为固定配置价（默认888），不受随机浮动、会员卡或砍价等任何折扣影响。
+        if (entry is MerchantRelicEntry { Model: PackageService })
+        {
+            __result = BusyShopConfig.PackageServiceBasePrice;
+            return;
+        }
 
         // 打包服务：激活批次内的遗物直接变为 0 金币。
         if (entry is MerchantRelicEntry relicEntry && ShopPackageService.IsFreePackageRelic(player, relicEntry))

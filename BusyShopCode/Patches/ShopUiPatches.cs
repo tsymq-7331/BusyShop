@@ -32,10 +32,17 @@ internal static class ShopUiPatches
     [HarmonyPostfix]
     private static void AttachHudAfterInitialize(NMerchantInventory __instance)
     {
-        ShopPackageService.TryActivateForInventory(__instance.Inventory);
-        RefreshRelicSlotVisuals(__instance);
-        EnsureHudNodes(__instance);
-        RefreshShopUi(__instance);
+        try
+        {
+            ShopPackageService.TryActivateForInventory(__instance.Inventory);
+            RefreshRelicSlotVisuals(__instance);
+            EnsureHudNodes(__instance);
+            RefreshShopUi(__instance);
+        }
+        catch (Exception ex)
+        {
+            MainFile.Logger.Error($"初始化商店HUD失败：{ex}");
+        }
     }
 
     [HarmonyPatch(typeof(NMerchantInventory), nameof(NMerchantInventory.Open))]
@@ -51,6 +58,7 @@ internal static class ShopUiPatches
     private static void ClearBargainModeOnClose(NMerchantInventory __instance)
     {
         ShopBargainService.CancelSelectMode();
+        _bannerToken = 0;
         RefreshShopUi(__instance);
     }
 
@@ -106,9 +114,12 @@ internal static class ShopUiPatches
             return;
 
         MerchantInventory? inventory = ui.Inventory;
-        if (inventory == null || inventory.IsBlitzShop || !MainFile.RuntimeMode.GameplayChangesAllowed)
+        if (!ui.IsOpen || inventory == null || inventory.IsBlitzShop || !MainFile.RuntimeMode.GameplayChangesAllowed)
         {
             hudBar.Visible = false;
+            PanelContainer? hiddenBanner = ui.GetNodeOrNull<PanelContainer>(BargainBannerName);
+            if (hiddenBanner != null)
+                hiddenBanner.Visible = false;
             HideConfirmOverlay(ui);
             return;
         }
@@ -178,17 +189,21 @@ internal static class ShopUiPatches
         if (ui.GetNodeOrNull<HBoxContainer>(HudBarName) != null)
             return;
 
+        Font? uiFont = FindGameUiFont(ui);
+
         HBoxContainer hudBar = new()
         {
             Name = HudBarName,
+            Visible = false,
             AnchorLeft = 0.5f,
             AnchorRight = 0.5f,
-            AnchorTop = 0f,
-            AnchorBottom = 0f,
+            AnchorTop = 1f,
+            AnchorBottom = 1f,
             GrowHorizontal = Control.GrowDirection.Both,
-            OffsetTop = 18f,
-            OffsetBottom = 64f,
+            OffsetTop = -74f,
+            OffsetBottom = -28f,
             Alignment = BoxContainer.AlignmentMode.Center,
+            MouseFilter = Control.MouseFilterEnum.Pass,
             ZIndex = 20
         };
         hudBar.AddThemeConstantOverride("separation", 16);
@@ -205,6 +220,7 @@ internal static class ShopUiPatches
             Name = SpendingLabelName,
             VerticalAlignment = VerticalAlignment.Center
         };
+        ApplyFont(spendingLabel, uiFont);
         spendingLabel.AddThemeFontSizeOverride("font_size", 20);
         spendingLabel.AddThemeColorOverride("font_color", new Color(0.98f, 0.92f, 0.72f));
         spendingPanel.AddChild(spendingLabel);
@@ -217,6 +233,7 @@ internal static class ShopUiPatches
             CustomMinimumSize = new Vector2(180f, 42f),
             FocusMode = Control.FocusModeEnum.All
         };
+        ApplyFont(refreshButton, uiFont);
         refreshButton.AddThemeFontSizeOverride("font_size", 20);
         refreshButton.AddThemeStyleboxOverride("normal", CreateBadgeStyle(new Color(0.16f, 0.25f, 0.36f, 0.94f), new Color(0.50f, 0.72f, 0.92f, 0.95f)));
         refreshButton.AddThemeStyleboxOverride("hover", CreateBadgeStyle(new Color(0.22f, 0.34f, 0.48f, 0.98f), new Color(0.75f, 0.88f, 1.0f, 1.0f)));
@@ -232,6 +249,7 @@ internal static class ShopUiPatches
             CustomMinimumSize = new Vector2(150f, 42f),
             FocusMode = Control.FocusModeEnum.All
         };
+        ApplyFont(bargainButton, uiFont);
         bargainButton.AddThemeFontSizeOverride("font_size", 20);
         bargainButton.AddThemeStyleboxOverride("normal", CreateBadgeStyle(new Color(0.32f, 0.22f, 0.12f, 0.94f), new Color(0.92f, 0.72f, 0.34f, 0.95f)));
         bargainButton.AddThemeStyleboxOverride("hover", CreateBadgeStyle(new Color(0.44f, 0.30f, 0.16f, 0.98f), new Color(1.0f, 0.85f, 0.48f, 1.0f)));
@@ -240,11 +258,11 @@ internal static class ShopUiPatches
         hudBar.AddChild(bargainButton);
 
         ui.AddChild(hudBar);
-        EnsureBargainBanner(ui);
-        EnsureConfirmOverlay(ui);
+        EnsureBargainBanner(ui, uiFont);
+        EnsureConfirmOverlay(ui, uiFont);
     }
 
-    private static void EnsureBargainBanner(NMerchantInventory ui)
+    private static void EnsureBargainBanner(NMerchantInventory ui, Font? uiFont)
     {
         if (ui.GetNodeOrNull<PanelContainer>(BargainBannerName) != null)
             return;
@@ -255,11 +273,11 @@ internal static class ShopUiPatches
             Visible = false,
             AnchorLeft = 0.5f,
             AnchorRight = 0.5f,
-            AnchorTop = 0f,
-            AnchorBottom = 0f,
+            AnchorTop = 1f,
+            AnchorBottom = 1f,
             GrowHorizontal = Control.GrowDirection.Both,
-            OffsetTop = 72f,
-            OffsetBottom = 112f,
+            OffsetTop = -124f,
+            OffsetBottom = -84f,
             MouseFilter = Control.MouseFilterEnum.Ignore,
             ZIndex = 25
         };
@@ -271,13 +289,14 @@ internal static class ShopUiPatches
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
+        ApplyFont(label, uiFont);
         label.AddThemeFontSizeOverride("font_size", 20);
         label.AddThemeColorOverride("font_color", new Color(1.0f, 0.94f, 0.72f));
         banner.AddChild(label);
         ui.AddChild(banner);
     }
 
-    private static void EnsureConfirmOverlay(NMerchantInventory ui)
+    private static void EnsureConfirmOverlay(NMerchantInventory ui, Font? uiFont)
     {
         if (ui.GetNodeOrNull<ColorRect>(ConfirmOverlayName) != null)
             return;
@@ -321,6 +340,7 @@ internal static class ShopUiPatches
             HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart
         };
+        ApplyFont(message, uiFont);
         message.AddThemeFontSizeOverride("font_size", 22);
         message.AddThemeColorOverride("font_color", Colors.White);
         vbox.AddChild(message);
@@ -336,6 +356,7 @@ internal static class ShopUiPatches
             Text = "OK",
             CustomMinimumSize = new Vector2(120f, 40f)
         };
+        ApplyFont(confirmBtn, uiFont);
         confirmBtn.AddThemeFontSizeOverride("font_size", 20);
         confirmBtn.Pressed += () =>
         {
@@ -348,6 +369,7 @@ internal static class ShopUiPatches
             Text = "Cancel",
             CustomMinimumSize = new Vector2(120f, 40f)
         };
+        ApplyFont(cancelBtn, uiFont);
         cancelBtn.AddThemeFontSizeOverride("font_size", 20);
         cancelBtn.Pressed += () => overlay.Visible = false;
 
@@ -436,6 +458,39 @@ internal static class ShopUiPatches
         ColorRect? overlay = ui.GetNodeOrNull<ColorRect>(ConfirmOverlayName);
         if (overlay != null)
             overlay.Visible = false;
+    }
+
+    private static Font? FindGameUiFont(Node root)
+    {
+        foreach (Node child in root.GetChildren())
+        {
+            if (child is Label label)
+            {
+                Font? font = label.GetThemeFont("font");
+                if (font != null)
+                    return font;
+            }
+            else if (child is RichTextLabel richLabel)
+            {
+                Font? font = richLabel.GetThemeFont("normal_font");
+                if (font != null)
+                    return font;
+            }
+
+            Font? nested = FindGameUiFont(child);
+            if (nested != null)
+                return nested;
+        }
+
+        return null;
+    }
+
+    private static void ApplyFont(Control control, Font? font)
+    {
+        if (font != null)
+        {
+            control.AddThemeFontOverride("font", font);
+        }
     }
 
     private static StyleBoxFlat CreateBadgeStyle(Color bg, Color border, int padding = 10)

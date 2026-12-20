@@ -1,4 +1,5 @@
 using System.Reflection;
+using BusyShop.BusyShopCode.Config;
 using BusyShop.BusyShopCode.Diagnostics;
 using BusyShop.BusyShopCode.Multiplayer;
 using BusyShop.BusyShopCode.Relics;
@@ -22,6 +23,15 @@ internal static class ShopPackageService
 {
     private static readonly MethodInfo? EntryUpdateMethod =
         AccessTools.Method(typeof(MerchantEntry), "UpdateEntry");
+
+    public static bool ShouldGuaranteeInShop(Player player)
+    {
+        if (!MainFile.RuntimeMode.GameplayChangesAllowed || player.RunState.GameMode == GameMode.Blitz)
+            return false;
+
+        return player.Gold >= BusyShopConfig.PackageServiceBasePrice
+            && !player.Relics.Any(r => r is PackageService);
+    }
 
     public static void GrantPendingCharge(Player player)
     {

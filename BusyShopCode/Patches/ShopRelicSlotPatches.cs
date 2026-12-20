@@ -1,6 +1,7 @@
 using System.Reflection;
 using BusyShop.BusyShopCode.Config;
 using BusyShop.BusyShopCode.Diagnostics;
+using BusyShop.BusyShopCode.Relics;
 using BusyShop.BusyShopCode.Runtime;
 using Godot;
 using HarmonyLib;
@@ -31,34 +32,49 @@ internal static class ShopRelicSlotPatches
             return;
 
         int targetCount = Math.Clamp(BusyShopConfig.ShopRelicSlotCount, 3, 6);
-        if (__result.Count >= targetCount)
-            return;
-
-        HashSet<RelicModel> blacklist = __result
-            .Select(e => e.Model?.CanonicalInstance)
-            .OfType<RelicModel>()
-            .ToHashSet();
-
-        Rng extraRng = ShopDeterministicRng.Create(player, ShopRngStream.ExtraRelicSlot);
-        int added = 0;
-
-        while (__result.Count < targetCount)
+        if (__result.Count < targetCount)
         {
-            RelicRarity rarity = RelicFactory.RollRarity(extraRng);
-            RelicModel relic = RelicFactory
-                .PullNextRelicFromBack(player, rarity, r => !blacklist.Contains(r) && r.IsAllowedInShops)
-                .ToMutable();
+            HashSet<RelicModel> blacklist = __result
+                .Select(e => e.Model?.CanonicalInstance)
+                .OfType<RelicModel>()
+                .ToHashSet();
 
-            blacklist.Add(relic.CanonicalInstance);
-            MerchantRelicEntry extraEntry = new(relic, player);
+            Rng extraRng = ShopDeterministicRng.Create(player, ShopRngStream.ExtraRelicSlot);
+            int added = 0;
 
-            // 保持原版商店专属遗物位于最后一个槽位，新增普通遗物插在其前方。
-            int insertIndex = Math.Max(0, __result.Count - 1);
-            __result.Insert(insertIndex, extraEntry);
-            added++;
+            while (__result.Count < targetCount)
+            {
+                RelicRarity rarity = RelicFactory.RollRarity(extraRng);
+                RelicModel relic = RelicFactory
+                    .PullNextRelicFromBack(player, rarity, r => !blacklist.Contains(r) && r.IsAllowedInShops)
+                    .ToMutable();
+
+                blacklist.Add(relic.CanonicalInstance);
+                MerchantRelicEntry extraEntry = new(relic, player);
+
+                // 保持原版商店专属遗物位于最后一个槽位，新增普通遗物插在其前方。
+                int insertIndex = Math.Max(0, __result.Count - 1);
+                __result.Insert(insertIndex, extraEntry);
+                added++;
+            }
+
+            ShopTestLog.Info($"普通商店遗物槽位已扩容：+{added}（当前总槽位={__result.Count}）。");
         }
 
-        ShopTestLog.Info($"普通商店遗物槽位已扩容：+{added}（当前总槽位={__result.Count}）。");
+        EnsureGuaranteedPackageService(player, __result);
+    }
+
+    private static void EnsureGuaranteedPackageService(Player player, List<MerchantRelicEntry> entries)
+    {
+        if (entries.Count == 0 || !ShopPackageService.ShouldGuaranteeInShop(player))
+            return;
+
+        if (entries.Any(e => e.Model is PackageService))
+            return;
+
+        RelicModel packageRelic = ModelDb.Relic<PackageService>().ToMutable();
+        entries[^1] = new MerchantRelicEntry(packageRelic, player);
+        ShopTestLog.Info($"玩家金币达到{BusyShopConfig.PackageServiceBasePrice}（当前{player.Gold}），普通商店必出打包服务遗物。");
     }
 
     [HarmonyPatch(typeof(NMerchantInventory), nameof(NMerchantInventory.Initialize))]

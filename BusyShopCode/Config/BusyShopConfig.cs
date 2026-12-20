@@ -35,7 +35,7 @@ internal sealed class BusyShopConfig : SimpleModConfig
     public static bool EnableShopRefresh { get; set; } = true;
 
     [ConfigSlider(0, 200, 5)]
-    public static int ShopRefreshBaseCost { get; set; } = 50;
+    public static int ShopRefreshBaseCost { get; set; } = 25;
 
     [ConfigSlider(0, 100, 5)]
     public static int ShopRefreshCostIncrease { get; set; } = 25;

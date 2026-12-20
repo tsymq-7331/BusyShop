@@ -26,5 +26,18 @@
   "BUSYSHOP-SPENDING_REWARD_RELIC.title": "Relic Reward Threshold (0 = Off)",
   "BUSYSHOP-DIAGNOSTICS.title": "Diagnostics",
   "BUSYSHOP-ENABLE_DETAILED_TEST_LOGS.title": "Enable Detailed Test Logs",
-  "BUSYSHOP-LOG_MODE_CHANGES.title": "Log Mode Changes"
+  "BUSYSHOP-LOG_MODE_CHANGES.title": "Log Mode Changes",
+  "BUSYSHOP.refresh.button": "Refresh Shop",
+  "BUSYSHOP.refresh.free": "Free Refresh",
+  "BUSYSHOP.refresh.confirm": "There are unclaimed free relics or haggled deals. Refresh anyway?",
+  "BUSYSHOP.bargain.button": "Haggle",
+  "BUSYSHOP.bargain.prompt": "Select an item to haggle over",
+  "BUSYSHOP.bargain.success": "Haggle succeeded! Price -30%",
+  "BUSYSHOP.bargain.neutral": "No deal. Price unchanged",
+  "BUSYSHOP.bargain.fail": "The Merchant frowns. Price +15%",
+  "BUSYSHOP.spending.progress": "Spending: {Spent}/{Target} ({Reward})",
+  "BUSYSHOP.spending.done": "Spending Rewards: Complete",
+  "BUSYSHOP.spending.potion": "Potion",
+  "BUSYSHOP.spending.card": "Card",
+  "BUSYSHOP.spending.relic": "Relic"
 }

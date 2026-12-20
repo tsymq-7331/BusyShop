@@ -15,6 +15,9 @@ namespace BusyShop.BusyShopCode.Runtime;
 
 internal static class ShopSpendingRewardService
 {
+    // STS2 LocManager 仅加载原版已注册的本地化表，自定义词条合并到 settings_ui 中。
+    private const string UiLocTable = "settings_ui";
+
     private readonly record struct RewardTier(
         SpendingRewardTierFlags Flag,
         int Threshold,
@@ -36,7 +39,7 @@ internal static class ShopSpendingRewardService
         {
             visit.ClaimedRewardTiers |= SpendingRewardTierFlags.Potion;
             Rng rng = ShopDeterministicRng.Create(player, ShopRngStream.Reward, 1);
-            PotionModel? potion = PotionFactory.CreateRandomPotionOutOfCombat(player, rng);
+            PotionModel? potion = PotionFactory.CreateRandomPotionOutOfCombat(player, rng)?.ToMutable();
             if (potion != null)
             {
                 rewardsToOffer.Add(new PotionReward(potion, player));
@@ -89,13 +92,21 @@ internal static class ShopSpendingRewardService
 
         RewardTier nextTier = enabledTiers[nextIndex];
         string rewardName = GetLocText(nextTier.LabelKey, nextTier.FallbackLabel);
-        LocString? loc = LocString.GetIfExists("shop_ui", "BUSYSHOP.spending.progress");
-        if (loc != null)
+        try
         {
-            loc.Add("Spent", visit.GoldSpent);
-            loc.Add("Target", nextTier.Threshold);
-            loc.Add("Reward", rewardName);
-            return loc.GetFormattedText();
+            LocString? loc = LocString.GetIfExists(UiLocTable, "BUSYSHOP.spending.progress");
+            if (loc != null)
+            {
+                loc.Add("Spent", visit.GoldSpent);
+                loc.Add("Target", nextTier.Threshold);
+                loc.Add("Reward", rewardName);
+                string formatted = loc.GetFormattedText();
+                if (!string.IsNullOrWhiteSpace(formatted))
+                    return formatted;
+            }
+        }
+        catch (LocException)
+        {
         }
 
         return $"消费奖励：{visit.GoldSpent}/{nextTier.Threshold}（{rewardName}）";
@@ -103,12 +114,19 @@ internal static class ShopSpendingRewardService
 
     internal static string GetLocText(string key, string fallback)
     {
-        LocString? loc = LocString.GetIfExists("shop_ui", key);
-        if (loc == null)
-            return fallback;
+        try
+        {
+            LocString? loc = LocString.GetIfExists(UiLocTable, key);
+            if (loc == null)
+                return fallback;
 
-        string text = loc.GetFormattedText();
-        return string.IsNullOrWhiteSpace(text) ? fallback : text;
+            string text = loc.GetFormattedText();
+            return string.IsNullOrWhiteSpace(text) ? fallback : text;
+        }
+        catch (LocException)
+        {
+            return fallback;
+        }
     }
 
     private static bool ShouldGrantTier(PlayerShopVisitState visit, SpendingRewardTierFlags flag, int threshold)

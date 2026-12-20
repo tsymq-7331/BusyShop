@@ -3,6 +3,7 @@ using BusyShop.BusyShopCode.Config;
 using BusyShop.BusyShopCode.Diagnostics;
 using BusyShop.BusyShopCode.Multiplayer;
 using BusyShop.BusyShopCode.Patches;
+using BusyShop.BusyShopCode.Relics;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Commands;
@@ -160,8 +161,6 @@ internal static class ShopRefreshService
                 if (cost > 0)
                 {
                     await PlayerCmd.LoseGold(cost, player, GoldLossType.Spent);
-                    visit.GoldSpent += cost;
-                    visit.HasPaidPurchaseThisVisit = true;
                 }
                 visit.RefreshCount++;
             }
@@ -195,11 +194,6 @@ internal static class ShopRefreshService
 
             ShopTestLog.Info(
                 $"商店刷新完成：Player={player.NetId}, Free={isFree}, Cost={cost}, RefreshCount={visit.RefreshCount}, GoldSpent={visit.GoldSpent}, Broadcast={broadcast}");
-
-            if (cost > 0)
-            {
-                await ShopSpendingRewardService.CheckAndOfferRewardsAsync(player);
-            }
 
             return true;
         }
@@ -311,11 +305,21 @@ internal static class ShopRefreshService
         {
             MerchantRelicEntry entry = entries[i];
             bool isShopSlot = i == entries.Count - 1;
-            RelicRarity rarity = isShopSlot ? RelicRarity.Shop : RelicFactory.RollRarity(rng);
-
-            RelicModel relic = RelicFactory
-                .PullNextRelicFromBack(player, rarity, r => !blacklist.Contains(r) && r.IsAllowedInShops)
-                .ToMutable();
+            RelicModel relic;
+            if (isShopSlot
+                && ShopPackageService.ShouldGuaranteeInShop(player)
+                && !blacklist.Contains(ModelDb.Relic<PackageService>()))
+            {
+                relic = ModelDb.Relic<PackageService>().ToMutable();
+                ShopTestLog.Info($"玩家金币达到{BusyShopConfig.PackageServiceBasePrice}（当前{player.Gold}），商店刷新必出打包服务遗物。");
+            }
+            else
+            {
+                RelicRarity rarity = isShopSlot ? RelicRarity.Shop : RelicFactory.RollRarity(rng);
+                relic = RelicFactory
+                    .PullNextRelicFromBack(player, rarity, r => !blacklist.Contains(r) && r.IsAllowedInShops)
+                    .ToMutable();
+            }
 
             blacklist.Add(relic.CanonicalInstance);
             RelicSetModelMethod?.Invoke(entry, [relic]);
@@ -339,7 +343,7 @@ internal static class ShopRefreshService
             MerchantPotionEntry entry = entries[i];
             if (i < potions.Count)
             {
-                PotionModelSetter?.Invoke(entry, [potions[i]]);
+                PotionModelSetter?.Invoke(entry, [potions[i].ToMutable()]);
             }
             entry.CalcCost();
             EntryUpdateMethod?.Invoke(entry, null);

@@ -65,7 +65,11 @@ internal static class ShopBargainService
 
     public static bool CanHaggleEntry(MerchantEntry? entry)
     {
-        return entry != null && entry.IsStocked && entry.Cost > 0 && entry.Id.HasValue;
+        return entry != null
+            && entry.IsStocked
+            && entry.Cost > 0
+            && entry.Id.HasValue
+            && entry is not MerchantRelicEntry { Model: PackageService };
     }
 
     public static bool TryHaggleSlot(NMerchantSlot slot, out string feedbackText)
