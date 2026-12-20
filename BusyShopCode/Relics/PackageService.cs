@@ -25,11 +25,11 @@ public sealed class PackageService : CustomRelicModel
     {
         "zhs" => new RelicLoc(
             "打包服务",
-            "拾起时，可从牌组中选择移除1张基础打击和1张基础防御。本商店[gold]刷新[/gold]后或下一家普通[gold]商店[/gold]中的同轮4件遗物变为[gold]0金币[/gold]（拿取任意件、再次刷新后失效；未拿直接离店不失效）。",
+            "固定售价[gold]888[/gold]金币。拾起时，可从牌组中选择移除1张基础打击和1张基础防御。本商店[gold]刷新[/gold]后或下一家普通[gold]商店[/gold]中的同轮4件遗物变为[gold]0金币[/gold]（拿取任意件、再次刷新后失效；未拿直接离店不失效）。",
             "“全都要？好眼光，我这就帮您打包。”"),
         _ => new RelicLoc(
             "Package Service",
-            "Upon pickup, you may choose to remove 1 basic Strike and 1 basic Defend from your deck. Relics in the next [gold]Shop[/gold] or after a [gold]Refresh[/gold] cost [gold]0 Gold[/gold] for one batch (expires after taking any or refreshing again; leaving untouched preserves it).",
+            "Fixed price of [gold]888[/gold] Gold. Upon pickup, you may choose to remove 1 basic Strike and 1 basic Defend from your deck. Relics in the next [gold]Shop[/gold] or after a [gold]Refresh[/gold] cost [gold]0 Gold[/gold] for one batch (expires after taking any or refreshing again; leaving untouched preserves it).",
             "\"Taking the whole shelf? Splendid taste—I'll wrap them right up.\"")
     };
 

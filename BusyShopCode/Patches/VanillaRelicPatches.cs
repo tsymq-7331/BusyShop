@@ -7,6 +7,7 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Merchant;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.Relics;
+using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Relics;
 using MegaCrit.Sts2.Core.Rooms;
@@ -73,8 +74,53 @@ internal static class VanillaRelicPatches
     }
 
     // ------------------------------------------------------------
-    // 2. 巨口储蓄罐（MawBank）：商店消费后进入N层休眠（默认5层），角标倒计时，归零后自动恢复
+    // 2. 巨口储蓄罐（MawBank）：每爬升1层改为15金币；商店消费后进入N层休眠（默认5层），角标倒计时，归零后自动恢复
     // ------------------------------------------------------------
+    private const decimal MawBankGoldPerFloor = 15m;
+    private const decimal OldCoinPickupGold = 500m;
+
+    [HarmonyPatch(typeof(MawBank), "get_CanonicalVars")]
+    [HarmonyPostfix]
+    private static void MawBankBuffGoldPerFloor(ref IEnumerable<DynamicVar> __result)
+    {
+        if (!MainFile.RuntimeMode.GameplayChangesAllowed)
+            return;
+
+        __result = ReplaceGoldVar(__result, MawBankGoldPerFloor);
+    }
+
+    [HarmonyPatch(typeof(OldCoin), "get_CanonicalVars")]
+    [HarmonyPostfix]
+    private static void OldCoinBuffPickupGold(ref IEnumerable<DynamicVar> __result)
+    {
+        if (!MainFile.RuntimeMode.GameplayChangesAllowed)
+            return;
+
+        __result = ReplaceGoldVar(__result, OldCoinPickupGold);
+    }
+
+    [HarmonyPatch(typeof(OldCoin), nameof(OldCoin.AfterObtained))]
+    [HarmonyPrefix]
+    private static void OldCoinSyncDynamicGoldBeforeObtain(OldCoin __instance)
+    {
+        if (!MainFile.RuntimeMode.GameplayChangesAllowed)
+            return;
+
+        __instance.DynamicVars.Gold.BaseValue = OldCoinPickupGold;
+    }
+
+    private static IEnumerable<DynamicVar> ReplaceGoldVar(IEnumerable<DynamicVar> vars, decimal goldAmount)
+    {
+        foreach (DynamicVar v in vars)
+        {
+            if (v is GoldVar)
+            {
+                v.BaseValue = goldAmount;
+            }
+            yield return v;
+        }
+    }
+
     [HarmonyPatch(typeof(MawBank), nameof(MawBank.AfterItemPurchased))]
     [HarmonyPostfix]
     private static void MawBankStartDormancy(MawBank __instance, Player player, int goldSpent)
@@ -101,6 +147,8 @@ internal static class VanillaRelicPatches
     {
         if (!MainFile.RuntimeMode.GameplayChangesAllowed)
             return;
+
+        __instance.DynamicVars.Gold.BaseValue = MawBankGoldPerFloor;
 
         if (__instance.Owner == null || __instance.Owner.RunState.BaseRoom != room)
             return;

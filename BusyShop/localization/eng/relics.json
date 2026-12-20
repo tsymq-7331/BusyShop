@@ -1,0 +1,8 @@
+{
+  "MEAL_TICKET.description": "Whenever you enter a [gold]Shop[/gold], heal [green]15[/green] HP; whenever you leave a normal [gold]Shop[/gold], heal an additional [green]15[/green] HP.",
+  "MEMBERSHIP_CARD.description": "All [gold]Shop[/gold] items are [blue]50%[/blue] off. Every [blue]3[/blue] purchases in the same shop stacks an additional [blue]10%[/blue] discount (minimum 1 Gold for paid items).",
+  "MAW_BANK.description": "Whenever you climb a floor, gain [gold]15[/gold] Gold. Spending Gold at a [gold]Shop[/gold] puts it to sleep for [blue]5[/blue] floors (shown on the counter) instead of disabling it permanently.",
+  "LUCKY_FYSH.description": "Whenever you add a card to your deck, gain [gold]15[/gold] Gold. Every [blue]3[/blue] paid cards purchased in the same [gold]Shop[/gold] triggers an additional Gold bonus.",
+  "LORDS_PARASOL.description": "Upon entering a [gold]Shop[/gold], automatically purchase all items for free (card removal is cancelable) and grant [blue]1[/blue] free [gold]Refresh[/gold] in this shop.",
+  "OLD_COIN.description": "Upon pickup, gain [gold]500[/gold] Gold."
+}

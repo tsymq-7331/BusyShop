@@ -1,0 +1,8 @@
+{
+  "MEAL_TICKET.description": "进入[gold]商店[/gold]时回复[green]15[/green]点生命；离开普通[gold]商店[/gold]时额外回复[green]15[/green]点生命。",
+  "MEMBERSHIP_CARD.description": "所有[gold]商店[/gold]商品享受[blue]50%[/blue]折扣。同店每累计购买[blue]3[/blue]次商品，额外叠乘[blue]10%[/blue]折上折（付费商品最低1金币）。",
+  "MAW_BANK.description": "每爬升1层获得[gold]15[/gold]金币。在[gold]商店[/gold]花钱后改为休眠[blue]5[/blue]层（角标显示剩余层数），休眠结束后自动恢复生效。",
+  "LUCKY_FYSH.description": "每当你向牌组添加一张牌，获得[gold]15[/gold]金币。同一[gold]商店[/gold]内每购买[blue]3[/blue]张付费卡牌，额外触发一次金币奖励。",
+  "LORDS_PARASOL.description": "进入[gold]商店[/gold]时自动免费购买所有商品（删牌可取消），并在完成后赠送本商店[blue]1[/blue]次免费[gold]刷新[/gold]。",
+  "OLD_COIN.description": "拾起时，获得[gold]500[/gold]金币。"
+}
