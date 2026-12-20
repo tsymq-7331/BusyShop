@@ -1,5 +1,14 @@
 # 更新日志（Changelog）
 
+## v0.6.0-alpha - 阶段六：联机动作同步与兼容性加固
+- **商店刷新与讨价还价联机同步**：新增基于BaseLib`ICustomTargetedMessage`（位置定向可靠消息队列）的`ShopRefreshNetMessage`与`ShopBargainNetMessage`。联机模式下，本地发起商店刷新或讨价还价后会广播至所有队友端，各端以确定性RNG按序重演扣费、商品重生、打包服务流转与价格倍率，避免联机不同步。
+- **多玩家库存隔离加固**：
+  - `ShopPackageService`不再依赖本地UI库存`NMerchantRoom.Instance`，改为通过`MerchantSynchronizer.GetInventoryFor(player)`精确解析任意玩家库存，并在`MerchantSynchronizer.OnMerchantEntered`后为所有玩家同步激活待命中的打包服务。
+  - 商店内读档或重复初始化UI时，已激活的打包服务批次会自动重算遗物0金币显示。
+  - `ShopRefreshService`并发防重入锁由全局布尔改为按`player.NetId`隔离，并在`RunManager.CleanUp`时统一清理刷新、阳伞与砍价瞬态状态。
+- **修复**：修复`ShopSpendingRewardService`在全部消费里程奖励领取完毕后因值类型默认值判断失误导致进度条未显示“消费奖励：已全部领取”的问题。
+- **文档更新**：同步更新`README.md`至全6阶段完整说明。
+
 ## v0.5.0-alpha - 阶段五：3件新遗物完整玩法逻辑
 - **讨价还价铃（Bargain Bell）**：持有时普通商店顶部显示“讨价还价”按钮，每店可用1次；点击进入选品模式后点选任意付费商品，按独立确定性随机流与配置概率（默认50%降价30%、30%不变、20%涨价15%）实时重算价格并弹出结果提示，买走后自动清除防误刷标记。
 - **打包服务（Package Service）**：拾起时自动移除牌组中1张基础打击与1张基础防御并进入`Pending`蓄能态；本商店刷新后或进入下一家普通商店时激活，使本轮全部遗物槽位变为`0金币`。拿取任意件免费遗物仅消耗该槽位（防止补货员补出新遗物继续白嫖），拿取后离店或再次刷新转为`Consumed`失效；若一件未拿直接离店则自动保留`Pending`至下一家普通商店。

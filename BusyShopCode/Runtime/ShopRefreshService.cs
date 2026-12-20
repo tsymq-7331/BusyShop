@@ -1,6 +1,7 @@
 using System.Reflection;
 using BusyShop.BusyShopCode.Config;
 using BusyShop.BusyShopCode.Diagnostics;
+using BusyShop.BusyShopCode.Multiplayer;
 using BusyShop.BusyShopCode.Patches;
 using Godot;
 using HarmonyLib;
@@ -63,9 +64,11 @@ internal static class ShopRefreshService
     private static readonly MethodInfo? SlotUpdateVisualMethod =
         AccessTools.Method(typeof(NMerchantSlot), "UpdateVisual");
 
-    private static bool _refreshInFlight;
+    private static readonly HashSet<ulong> RefreshInFlightPlayers = new();
 
-    public static bool IsRefreshing => _refreshInFlight;
+    public static bool IsRefreshing(Player? player) => player != null && RefreshInFlightPlayers.Contains(player.NetId);
+
+    public static void ClearTransientState() => RefreshInFlightPlayers.Clear();
 
     public static bool IsNormalShopSupported(MerchantInventory? inventory)
     {
@@ -98,10 +101,13 @@ internal static class ShopRefreshService
     {
         cost = 0;
         isFree = false;
-        if (_refreshInFlight || !IsNormalShopSupported(inventory))
+        if (!IsNormalShopSupported(inventory))
             return false;
 
         Player player = inventory!.Player;
+        if (RefreshInFlightPlayers.Contains(player.NetId))
+            return false;
+
         cost = GetRefreshCost(player, out isFree);
         return isFree || player.Gold >= cost;
     }
@@ -112,18 +118,37 @@ internal static class ShopRefreshService
         return visit.FreeRelicSlotIndices.Count > 0 || visit.BargainTargetEntryId.HasValue;
     }
 
-    public static async Task<bool> TryRefreshAsync(NMerchantInventory ui)
+    public static Task<bool> TryRefreshAsync(NMerchantInventory ui)
     {
         MerchantInventory? inventory = ui.Inventory;
+        if (inventory == null)
+            return Task.FromResult(false);
+
+        return ExecuteRefreshAsync(inventory, ui, broadcast: true);
+    }
+
+    public static async Task<bool> ExecuteRefreshAsync(
+        MerchantInventory inventory,
+        NMerchantInventory? ui,
+        bool broadcast)
+    {
         if (!CanRefresh(inventory, out int cost, out bool isFree))
             return false;
 
-        _refreshInFlight = true;
-        ShopUiPatches.RefreshShopUi(ui);
+        Player player = inventory.Player;
+        RefreshInFlightPlayers.Add(player.NetId);
+        if (ui != null)
+        {
+            ShopUiPatches.RefreshShopUi(ui);
+        }
 
         try
         {
-            Player player = inventory!.Player;
+            if (broadcast)
+            {
+                ShopMultiplayerSync.BroadcastRefresh(player.RunState.RunLocation);
+            }
+
             PlayerShopVisitState visit = MainFile.ShopState.GetVisitState(player);
 
             if (isFree)
@@ -142,7 +167,11 @@ internal static class ShopRefreshService
             }
 
             visit.TotalRefreshAttempts++;
-            ShopBargainService.CancelSelectMode();
+            if (ui != null)
+            {
+                ShopBargainService.CancelSelectMode();
+            }
+
             bool shouldActivatePackage = ShopPackageService.HandleBeforeShopRefresh(player);
             visit.FreeRelicSlotIndices.Clear();
             visit.BargainTargetEntryId = null;
@@ -159,10 +188,13 @@ internal static class ShopRefreshService
             RegeneratePotions(inventory, player, refreshRng);
             inventory.CardRemovalEntry?.CalcCost();
 
-            RebindUiSlots(ui, inventory);
+            if (ui != null && GodotObject.IsInstanceValid(ui))
+            {
+                RebindUiSlots(ui, inventory);
+            }
 
             ShopTestLog.Info(
-                $"商店刷新完成：Player={player.NetId}, Free={isFree}, Cost={cost}, RefreshCount={visit.RefreshCount}, GoldSpent={visit.GoldSpent}");
+                $"商店刷新完成：Player={player.NetId}, Free={isFree}, Cost={cost}, RefreshCount={visit.RefreshCount}, GoldSpent={visit.GoldSpent}, Broadcast={broadcast}");
 
             if (cost > 0)
             {
@@ -173,13 +205,16 @@ internal static class ShopRefreshService
         }
         catch (Exception ex)
         {
-            MainFile.Logger.Error($"商店刷新失败：{ex}");
+            MainFile.Logger.Error($"商店刷新失败（Player={player.NetId}）：{ex}");
             return false;
         }
         finally
         {
-            _refreshInFlight = false;
-            ShopUiPatches.RefreshShopUi(ui);
+            RefreshInFlightPlayers.Remove(player.NetId);
+            if (ui != null)
+            {
+                ShopUiPatches.RefreshShopUi(ui);
+            }
         }
     }
 

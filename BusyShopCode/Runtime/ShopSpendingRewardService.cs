@@ -81,23 +81,24 @@ internal static class ShopSpendingRewardService
             return null;
 
         PlayerShopVisitState visit = MainFile.ShopState.GetVisitState(player);
-        RewardTier? nextTier = enabledTiers.FirstOrDefault(t => !visit.ClaimedRewardTiers.HasFlag(t.Flag));
-        if (nextTier == null)
+        int nextIndex = enabledTiers.FindIndex(t => !visit.ClaimedRewardTiers.HasFlag(t.Flag));
+        if (nextIndex < 0)
         {
             return GetLocText("BUSYSHOP.spending.done", "消费奖励：已全部领取");
         }
 
-        string rewardName = GetLocText(nextTier.Value.LabelKey, nextTier.Value.FallbackLabel);
+        RewardTier nextTier = enabledTiers[nextIndex];
+        string rewardName = GetLocText(nextTier.LabelKey, nextTier.FallbackLabel);
         LocString? loc = LocString.GetIfExists("shop_ui", "BUSYSHOP.spending.progress");
         if (loc != null)
         {
             loc.Add("Spent", visit.GoldSpent);
-            loc.Add("Target", nextTier.Value.Threshold);
+            loc.Add("Target", nextTier.Threshold);
             loc.Add("Reward", rewardName);
             return loc.GetFormattedText();
         }
 
-        return $"消费奖励：{visit.GoldSpent}/{nextTier.Value.Threshold}（{rewardName}）";
+        return $"消费奖励：{visit.GoldSpent}/{nextTier.Threshold}（{rewardName}）";
     }
 
     internal static string GetLocText(string key, string fallback)

@@ -1,11 +1,11 @@
 using System.Reflection;
 using BusyShop.BusyShopCode.Diagnostics;
+using BusyShop.BusyShopCode.Multiplayer;
 using BusyShop.BusyShopCode.Relics;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Merchant;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.Relics;
-using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
 
@@ -40,10 +40,25 @@ internal static class ShopPackageService
             return;
 
         PlayerRunShopState runState = MainFile.ShopState.GetPlayerState(player);
-        if (runState.PackageServiceState != PackageServiceChargeState.Pending)
+        if (runState.PackageServiceState == PackageServiceChargeState.Pending)
+        {
+            ActivateBatch(player, runState, inventory);
             return;
+        }
 
-        ActivateBatch(player, runState, inventory);
+        // 读档或重复初始化商店 UI 时，确保已激活批次内的遗物价格被重新计算为 0 金币。
+        if (runState.PackageServiceState == PackageServiceChargeState.ActiveInCurrentShop)
+        {
+            PlayerShopVisitState visit = MainFile.ShopState.GetVisitState(player);
+            if (visit.FreeRelicSlotIndices.Count > 0)
+            {
+                foreach (MerchantRelicEntry entry in inventory.RelicEntries)
+                {
+                    entry.CalcCost();
+                    EntryUpdateMethod?.Invoke(entry, null);
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -88,9 +103,9 @@ internal static class ShopPackageService
         if (visit.FreeRelicSlotIndices.Count == 0)
             return false;
 
-        MerchantInventory? inventory = NMerchantRoom.Instance?.Inventory?.Inventory;
+        MerchantInventory? inventory = ShopMultiplayerSync.ResolveInventory(player);
         if (inventory == null)
-            return true;
+            return false;
 
         int slotIndex = FindRelicSlotIndex(inventory, entry);
         return slotIndex >= 0 && visit.FreeRelicSlotIndices.Contains(slotIndex);
@@ -103,7 +118,7 @@ internal static class ShopPackageService
             return;
 
         PlayerShopVisitState visit = MainFile.ShopState.GetVisitState(player);
-        MerchantInventory? inventory = NMerchantRoom.Instance?.Inventory?.Inventory;
+        MerchantInventory? inventory = ShopMultiplayerSync.ResolveInventory(player);
         int slotIndex = inventory != null ? FindRelicSlotIndex(inventory, entry) : -1;
 
         if (slotIndex >= 0 && visit.FreeRelicSlotIndices.Remove(slotIndex))

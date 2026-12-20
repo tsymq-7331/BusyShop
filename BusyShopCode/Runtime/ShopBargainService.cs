@@ -1,6 +1,7 @@
 using System.Reflection;
 using BusyShop.BusyShopCode.Config;
 using BusyShop.BusyShopCode.Diagnostics;
+using BusyShop.BusyShopCode.Multiplayer;
 using BusyShop.BusyShopCode.Relics;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Merchant;
@@ -72,19 +73,50 @@ internal static class ShopBargainService
         feedbackText = string.Empty;
         MerchantEntry? entry = slot.Entry;
         Player? player = entry?.Player;
-        if (player == null || !CanHaggleEntry(entry))
+        if (player == null || entry == null)
             return false;
 
+        MerchantInventory? inventory = ShopMultiplayerSync.ResolveInventory(player);
+        if (inventory == null)
+            return false;
+
+        return ExecuteHaggle(inventory, entry, slot, broadcast: true, out feedbackText);
+    }
+
+    public static bool ExecuteHaggle(
+        MerchantInventory inventory,
+        MerchantEntry entry,
+        NMerchantSlot? slot,
+        bool broadcast,
+        out string feedbackText)
+    {
+        feedbackText = string.Empty;
+        if (!IsNormalShopSupported(inventory) || !CanHaggleEntry(entry))
+            return false;
+
+        Player player = inventory.Player;
         PlayerShopVisitState visit = MainFile.ShopState.GetVisitState(player);
         if (visit.BargainUsed)
         {
-            IsSelectingTarget = false;
+            if (slot != null)
+            {
+                IsSelectingTarget = false;
+            }
             return false;
         }
 
-        IsSelectingTarget = false;
+        if (slot != null)
+        {
+            IsSelectingTarget = false;
+        }
+
+        if (broadcast && entry.Id.HasValue)
+        {
+            ShopMultiplayerSync.BroadcastBargain(player.RunState.RunLocation, entry.Id.Value);
+        }
+
         visit.BargainUsed = true;
-        visit.BargainTargetEntryId = entry!.Id;
+        visit.BargainTargetEntryId = entry.Id;
 
         int successChance = Math.Clamp(BusyShopConfig.BargainSuccessChancePercent, 0, 100);
         int neutralChance = Math.Clamp(BusyShopConfig.BargainNeutralChancePercent, 0, 100 - successChance);
@@ -112,10 +144,13 @@ internal static class ShopBargainService
 
         entry.CalcCost();
         EntryUpdateMethod?.Invoke(entry, null);
-        SlotUpdateVisualMethod?.Invoke(slot, null);
+        if (slot != null)
+        {
+            SlotUpdateVisualMethod?.Invoke(slot, null);
+        }
 
         ShopTestLog.Info(
-            $"讨价还价铃结算：Player={player.NetId}, EntryId={entry.Id}, Roll={roll}, Multiplier={visit.BargainMultiplier:0.##}, NewCost={entry.Cost}");
+            $"讨价还价铃结算：Player={player.NetId}, EntryId={entry.Id}, Roll={roll}, Multiplier={visit.BargainMultiplier:0.##}, NewCost={entry.Cost}, Broadcast={broadcast}");
         return true;
     }
 }

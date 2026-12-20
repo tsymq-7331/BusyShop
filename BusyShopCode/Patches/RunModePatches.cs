@@ -1,3 +1,4 @@
+using BusyShop.BusyShopCode.Runtime;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Runs;
@@ -30,5 +31,8 @@ internal static class RunModePatches
     {
         MainFile.RuntimeMode.EnterSinglePlayer();
         MainFile.ShopState.ClearInMemory();
+        ShopRefreshService.ClearTransientState();
+        ShopPurchaseFlowPatches.ClearTransientState();
+        ShopBargainService.CancelSelectMode();
     }
 }

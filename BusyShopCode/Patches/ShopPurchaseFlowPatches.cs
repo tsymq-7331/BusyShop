@@ -20,6 +20,7 @@ internal static class ShopPurchaseFlowPatches
     internal static void BeginParasolAutoPurchase(Player player) => ActiveParasolPlayers.Add(player.NetId);
     internal static void EndParasolAutoPurchase(Player player) => ActiveParasolPlayers.Remove(player.NetId);
     internal static bool IsParasolAutoPurchasing(Player player) => ActiveParasolPlayers.Contains(player.NetId);
+    internal static void ClearTransientState() => ActiveParasolPlayers.Clear();
 
     [HarmonyPatch(typeof(Hook), nameof(Hook.AfterItemPurchased))]
     [HarmonyPostfix]
