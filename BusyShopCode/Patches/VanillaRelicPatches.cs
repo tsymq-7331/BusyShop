@@ -9,6 +9,7 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models.Relics;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
@@ -107,6 +108,28 @@ internal static class VanillaRelicPatches
             return;
 
         __instance.DynamicVars.Gold.BaseValue = OldCoinPickupGold;
+    }
+
+    [HarmonyPatch(typeof(SignetRing), nameof(SignetRing.AfterObtained))]
+    [HarmonyPostfix]
+    private static void SignetRingMarkPackageServiceTrigger(SignetRing __instance)
+    {
+        if (!MainFile.RuntimeMode.GameplayChangesAllowed || __instance.Owner == null)
+            return;
+
+        MainFile.ShopState.GetPlayerState(__instance.Owner).HasAct3Gold888Reward = true;
+        ShopTestLog.Info($"已获得第三幕888金币遗物（SignetRing），解锁打包服务商店出现条件：Player={__instance.Owner.NetId}");
+    }
+
+    [HarmonyPatch(typeof(SpoilsMap), nameof(SpoilsMap.OnQuestComplete))]
+    [HarmonyPostfix]
+    private static void SpoilsMapMarkPackageServiceTrigger(SpoilsMap __instance)
+    {
+        if (!MainFile.RuntimeMode.GameplayChangesAllowed || __instance.Owner == null)
+            return;
+
+        MainFile.ShopState.GetPlayerState(__instance.Owner).HasAct2TreasureMapChest = true;
+        ShopTestLog.Info($"已完成藏宝图宝箱任务（SpoilsMap），解锁打包服务商店出现条件：Player={__instance.Owner.NetId}");
     }
 
     private static IEnumerable<DynamicVar> ReplaceGoldVar(IEnumerable<DynamicVar> vars, decimal goldAmount)

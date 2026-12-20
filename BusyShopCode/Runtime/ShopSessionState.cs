@@ -76,6 +76,7 @@ internal sealed class PlayerRunShopState
     public PackageServiceChargeState PackageServiceState { get; set; } = PackageServiceChargeState.None;
     public bool HasAct3Gold888Reward { get; set; }
     public bool HasAct2TreasureMapChest { get; set; }
+    public bool HasPackageServiceAppearedInShop { get; set; }
     public PlayerShopVisitState CurrentVisit { get; set; } = new();
 }
 

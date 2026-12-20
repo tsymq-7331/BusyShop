@@ -16,6 +16,7 @@ namespace BusyShop.BusyShopCode.Relics;
 public sealed class PackageService : CustomRelicModel
 {
     public override RelicRarity Rarity => RelicRarity.Shop;
+    public override bool IsAllowedInShops => false;
     public override int MerchantCost => BusyShopConfig.PackageServiceBasePrice;
     public override string PackedIconPath => "res://BusyShop/images/relics/package_service.png";
     protected override string PackedIconOutlinePath => PackedIconPath;

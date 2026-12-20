@@ -29,8 +29,19 @@ internal static class ShopPackageService
         if (!MainFile.RuntimeMode.GameplayChangesAllowed || player.RunState.GameMode == GameMode.Blitz)
             return false;
 
+        PlayerRunShopState runState = MainFile.ShopState.GetPlayerState(player);
+        if (runState.HasPackageServiceAppearedInShop || player.Relics.Any(r => r is PackageService))
+            return false;
+
         return player.Gold >= BusyShopConfig.PackageServiceBasePrice
-            && !player.Relics.Any(r => r is PackageService);
+            || runState.HasAct2TreasureMapChest
+            || runState.HasAct3Gold888Reward
+            || player.Relics.Any(r => r is MegaCrit.Sts2.Core.Models.Relics.OldCoin or MegaCrit.Sts2.Core.Models.Relics.SignetRing);
+    }
+
+    public static void MarkAppearedInShop(Player player)
+    {
+        MainFile.ShopState.GetPlayerState(player).HasPackageServiceAppearedInShop = true;
     }
 
     public static void GrantPendingCharge(Player player)

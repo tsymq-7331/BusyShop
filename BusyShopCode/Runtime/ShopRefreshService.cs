@@ -311,7 +311,8 @@ internal static class ShopRefreshService
                 && !blacklist.Contains(ModelDb.Relic<PackageService>()))
             {
                 relic = ModelDb.Relic<PackageService>().ToMutable();
-                ShopTestLog.Info($"玩家金币达到{BusyShopConfig.PackageServiceBasePrice}（当前{player.Gold}），商店刷新必出打包服务遗物。");
+                ShopPackageService.MarkAppearedInShop(player);
+                ShopTestLog.Info($"已满足打包服务出现条件（当前金币{player.Gold}），商店刷新必出打包服务遗物（本局仅1次）。");
             }
             else
             {

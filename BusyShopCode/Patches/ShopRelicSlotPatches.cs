@@ -74,7 +74,8 @@ internal static class ShopRelicSlotPatches
 
         RelicModel packageRelic = ModelDb.Relic<PackageService>().ToMutable();
         entries[^1] = new MerchantRelicEntry(packageRelic, player);
-        ShopTestLog.Info($"玩家金币达到{BusyShopConfig.PackageServiceBasePrice}（当前{player.Gold}），普通商店必出打包服务遗物。");
+        ShopPackageService.MarkAppearedInShop(player);
+        ShopTestLog.Info($"已满足打包服务出现条件（当前金币{player.Gold}），普通商店必出打包服务遗物（本局仅1次）。");
     }
 
     [HarmonyPatch(typeof(NMerchantInventory), nameof(NMerchantInventory.Initialize))]
